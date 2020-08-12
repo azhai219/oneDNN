@@ -181,12 +181,12 @@ inline int dnnl_get_current_num_threads() {
 #endif
 
 // Disabling OMP SIMD feature for MSVC as it only supports OpenMP 2.0
-#if defined(_MSC_VER) && !defined(__clang__)
+#if defined(_MSC_VER) && (_MSC_VER < 1900) && !defined(__clang__)
 #define collapse(x)
 #define PRAGMA_OMP_SIMD(...)
 #else
 #define PRAGMA_OMP_SIMD(...) PRAGMA_MACRO(CHAIN2(omp, simd __VA_ARGS__))
-#endif // defined(_MSC_VER) && !defined(__clang__)
+#endif // defined(_MSC_VER) && (_MSC_VER < 1900) && !defined(__clang__)
 
 namespace dnnl {
 namespace impl {
