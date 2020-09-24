@@ -139,6 +139,13 @@ private:
             dim_t ur_w, dim_t l_overflow, dim_t r_overflow, bool h_padded);
     void append_zp_src_pad_str_comp(dim_t ur_w, dim_t l_overflow,
             dim_t r_overflow, bool h_padded, bool last_oc_block);
+
+    /* depthwise and quantization post ops */
+    const Xbyak::Reg64 reg_d_weights = r15;
+    const Xbyak::Reg64 reg_d_bias = r13;
+    Vmm vmm_d_weights = Vmm(0);
+    Vmm vmm_d_bias = Vmm(1);
+
     void kh_loop(
             dim_t ur_w, dim_t pad_l, dim_t pad_r, ker_block_t last_ker_block);
     void icb_loop(dim_t ur_w, dim_t pad_l, dim_t pad_r, bool last_block);
