@@ -56,6 +56,8 @@ jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
         jit_generator_t *host, const post_ops_t &post_ops,
         const binary_injector::static_params_t &binary_static_params,
         const eltwise_injector::static_params_t &eltwise_static_params,
+        const quantization_injector::static_params_t
+                &quantization_static_params,
         bool inject_sum)
     : post_ops_(post_ops)
     , host_(host)
@@ -65,6 +67,7 @@ jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
     , is_fwd_(eltwise_static_params.is_fwd) {
 
     const auto &esp = eltwise_static_params;
+    const auto &qsp = quantization_static_params;
     bool is_like_binary = false;
     bool is_eltwise = false;
     bool is_sum = false;
@@ -86,6 +89,16 @@ jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
             is_like_binary = true;
         } else if (post_op.is_sum(false, false)) {
             is_sum = true;
+        } else if (post_op.is_depthwise()) {
+            depthwise_injectors_.emplace_back(
+                    new jit_uni_depthwise_injector_f32<vmm_isa_, Vmm>(
+                            host, post_op));
+        } else if (post_op.is_quantization()) {
+            quantization_injectors_.emplace_back(
+                    new jit_uni_quantization_injector_f32<vmm_isa_, Vmm>(host,
+                            post_op, Vmm(qsp.vmm_d_weights_idx),
+                            Vmm(qsp.vmm_d_bias_idx), qsp.reg_d_weights,
+                            qsp.reg_d_bias));
         }
     }
 
@@ -125,9 +138,31 @@ template <typename Vmm>
 jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
         jit_generator_t *host, const post_ops_t &post_ops,
         const binary_injector::static_params_t &binary_static_params,
+        const eltwise_injector::static_params_t &eltwise_static_params,
         bool inject_sum)
     : jit_uni_postops_injector_t(host, post_ops, binary_static_params,
-              eltwise_injector::static_params_t(), inject_sum) {}
+              eltwise_static_params, quantization_injector::static_params_t(),
+              inject_sum) {}
+
+template <typename Vmm>
+jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
+        jit_generator_t *host, const post_ops_t &post_ops,
+        const binary_injector::static_params_t &binary_static_params,
+        const quantization_injector::static_params_t
+                &quantization_static_params,
+        bool inject_sum)
+    : jit_uni_postops_injector_t(host, post_ops, binary_static_params,
+              eltwise_injector::static_params_t(), quantization_static_params,
+              inject_sum) {}
+
+template <typename Vmm>
+jit_uni_postops_injector_t<Vmm>::jit_uni_postops_injector_t(
+        jit_generator_t *host, const post_ops_t &post_ops,
+        const binary_injector::static_params_t &binary_static_params,
+        bool inject_sum)
+    : jit_uni_postops_injector_t(host, post_ops, binary_static_params,
+              eltwise_injector::static_params_t(),
+              quantization_injector::static_params_t(), inject_sum) {}
 
 template <typename Vmm>
 void jit_uni_postops_injector_t<Vmm>::compute_vector_range(int start_idx,
@@ -141,6 +176,19 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(int start_idx,
 }
 
 template <typename Vmm>
+void jit_uni_postops_injector_t<Vmm>::compute_vector_range(int start_idx,
+        int end_idx,
+        const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+        const depthwise_injector::dynamic_params_t &ddp,
+        const quantization_injector::dynamic_params_t &qdp) {
+
+    injector_utils::vmm_index_set_t vmm_idxs;
+    for (int i = start_idx; i < end_idx; i++)
+        vmm_idxs.emplace(i);
+    compute_vector_range(vmm_idxs, rhs_arg_params, ddp, qdp);
+}
+
+template <typename Vmm>
 void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
         int start_idx, int end_idx) {
     compute_vector_range(
@@ -151,6 +199,8 @@ template <typename Vmm>
 void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
         const injector_utils::vmm_index_set_t &vmm_idxs,
         const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+        const depthwise_injector::dynamic_params_t &ddp,
+        const quantization_injector::dynamic_params_t &qdp,
         const injector_utils::vmm_index_set_t &vmm_aux_indices,
         const preloaded_table_t &preloaded_table) {
 
@@ -189,6 +239,9 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
     const int helper_vmm_idx
             = vmm_aux_indices.empty() ? -1 : *vmm_aux_indices.begin();
 
+    std::size_t quantization_inj_idx = 0;
+    std::size_t depthwise_inj_idx = 0;
+
     binary_injector_utils::for_each_post_op_with_rhs_arg_idx(post_ops_,
             [&](int i, const post_ops_t::entry_t &post_op, int rhs_arg_idx) {
         if (post_op.is_eltwise()) {
@@ -211,11 +264,87 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
         } else if (inject_sum_ && post_op.is_sum(false, false)) {
             idx_to_sum_injector_.at(i).compute_vector_range(
                     vmm_idxs, rhs_arg_params, helper_vmm_idx);
+        } else if (post_op.is_depthwise()) {
+            if (ddp.useAddr)
+                depthwise_injectors_[depthwise_inj_idx]->init_ptrs(
+                        ddp.reg_d_weights, ddp.reg_d_bias,
+                        ddp.reg_init_off_addr, false);
+            else
+                depthwise_injectors_[depthwise_inj_idx]->init_ptrs(
+                        ddp.reg_d_weights, ddp.reg_d_bias, ddp.reg_init_off,
+                        false);
+
+            bool need_to_preserve = false;
+
+            for (auto vmm_idx : vmm_idxs) {
+                depthwise_injectors_[depthwise_inj_idx]->compute(vmm_idx,
+                        vmm_idx + 1,
+                        need_to_preserve ? 0 : ddp.vmm_d_weights_idx,
+                        ddp.vmm_d_bias_idx, ddp.reg_d_weights, ddp.reg_d_bias,
+                        false, ddp.vmm_idx_off.at(vmm_idx), need_to_preserve);
+            }
+
+            depthwise_inj_idx++;
+        } else if (post_op.is_quantization()) {
+            bool do_dequantization = post_op.quantization.alg
+                    == alg_kind::quantization_quantize_dequantize;
+            bool do_rounding = do_dequantization || qdp.dst_dt == dnnl_f32
+                    || i != post_ops_.len() - 1;
+
+            if (qdp.useAddr)
+                quantization_injectors_[quantization_inj_idx]->init_crop_ptrs(
+                        qdp.reg_oc_off_addr);
+            else
+                quantization_injectors_[quantization_inj_idx]->init_crop_ptrs(
+                        qdp.reg_oc_off);
+            for (auto vmm_idx : vmm_idxs) {
+                quantization_injectors_[quantization_inj_idx]->compute_crop(
+                        vmm_idx, vmm_idx + 1, qdp.vmm_idx_off.at(vmm_idx));
+            }
+
+            if (qdp.useAddr)
+                quantization_injectors_[quantization_inj_idx]
+                        ->init_input_scale_shift_ptrs(qdp.reg_oc_off_addr);
+            else
+                quantization_injectors_[quantization_inj_idx]
+                        ->init_input_scale_shift_ptrs(qdp.reg_oc_off);
+            for (auto vmm_idx : vmm_idxs) {
+                quantization_injectors_[quantization_inj_idx]
+                        ->compute_input_scale_shift(vmm_idx, vmm_idx + 1,
+                                qdp.vmm_idx_off.at(vmm_idx), do_rounding);
+            }
+
+            if (qdp.useAddr)
+                quantization_injectors_[quantization_inj_idx]
+                        ->init_output_scale_shift_ptrs(qdp.reg_oc_off_addr);
+            else
+                quantization_injectors_[quantization_inj_idx]
+                        ->init_output_scale_shift_ptrs(qdp.reg_oc_off);
+            for (auto vmm_idx : vmm_idxs) {
+                quantization_injectors_[quantization_inj_idx]
+                        ->compute_output_scale_shift(vmm_idx, vmm_idx + 1,
+                                qdp.vmm_idx_off.at(vmm_idx));
+            }
+
+            quantization_inj_idx++;
         }
         // A sum entry falls through when `inject_sum_` is unset. The kernel
         // applies it itself in that case.
     });
 }
+
+template <typename Vmm>
+void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
+        const injector_utils::vmm_index_set_t &vmm_idxs,
+        const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+        const injector_utils::vmm_index_set_t &vmm_aux_indices,
+        const preloaded_table_t &preloaded_table) {
+    compute_vector_range(vmm_idxs, rhs_arg_params,
+            depthwise_injector::dynamic_params_t(),
+            quantization_injector::dynamic_params_t(), vmm_aux_indices,
+            preloaded_table);
+}
+
 template <typename Vmm>
 void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
         const injector_utils::vmm_index_set_t &vmm_idxs) {
@@ -472,6 +601,12 @@ bool post_ops_ok(const post_ops_ok_args_t &post_ops_ok_args) {
                         }
                         return ok;
                     }
+                    break;
+                case depthwise:
+                    if (entry.is_depthwise()) return true;
+                    break;
+                case quantization:
+                    if (entry.is_quantization()) return true;
                     break;
                 default: assert(!"Unhandled post_op type");
             }
