@@ -64,6 +64,8 @@ status_t jit_uni_dw_convolution_fwd_base_t::pd_t::init(
                            utils::one_of(this->desc()->bias_desc.data_type, f32,
                                    bf16, f16)),
             VERBOSE_UNSUPPORTED_BIAS_CFG);
+    VDISPATCH_CONV(!this->attr()->has_asymmetric_quantization(),
+            VERBOSE_UNSUPPORTED_ATTR);
 
     // TODO: make `init_conf` assign initialized object to `jcp_`
     CHECK(jit_uni_dw_conv_fwd_kernel_t::init_conf(jcp_, *desc(), src_md_,
@@ -197,6 +199,8 @@ void jit_uni_dw_convolution_fwd_base_t::execute_forward(
             par_conv.post_ops_binary_rhs_arg_vec
                     = post_ops_binary_rhs_arg_vec.data();
             par_conv.dst_orig = dst;
+            par_conv.oc_off = ch * jcp.ch_block * sizeof(float);
+
             (*kernel_)(&par_conv);
 
             if (jcp.loop_order == loop_ngcw) {

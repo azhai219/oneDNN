@@ -26,7 +26,9 @@
 #include "common/utils.hpp"
 #include "cpu/x64/injectors/injector_utils.hpp"
 #include "cpu/x64/injectors/jit_uni_binary_injector.hpp"
+#include "cpu/x64/injectors/jit_uni_depthwise_injector.hpp"
 #include "cpu/x64/injectors/jit_uni_eltwise_injector.hpp"
+#include "cpu/x64/injectors/jit_uni_quantization_injector.hpp"
 #include "cpu/x64/injectors/jit_uni_sum_injector.hpp"
 #include "cpu/x64/jit_generator.hpp"
 #include <initializer_list>
@@ -102,8 +104,21 @@ public:
     jit_uni_postops_injector_t(jit_generator_t *host,
             const post_ops_t &post_ops,
             const binary_injector::static_params_t &binary_static_params,
+            const quantization_injector::static_params_t
+                    &quantization_static_params,
+            bool inject_sum = false);
+    jit_uni_postops_injector_t(jit_generator_t *host,
+            const post_ops_t &post_ops,
+            const binary_injector::static_params_t &binary_static_params,
             const eltwise_injector::static_params_t &eltwise_static_params,
             bool inject_sum);
+    jit_uni_postops_injector_t(jit_generator_t *host,
+            const post_ops_t &post_ops,
+            const binary_injector::static_params_t &binary_static_params,
+            const eltwise_injector::static_params_t &eltwise_static_params,
+            const quantization_injector::static_params_t
+                    &quantization_static_params,
+            bool inject_sum = false);
 
     // Generates code of post_ops chain injected to host primitive. Applied to
     // ordered set of vector registers' indexes.
@@ -120,6 +135,16 @@ public:
     // vmm 0 up, skipping only `vmm_idxs` and its own table entries. When it
     // does not save them, the host keeps these vmms and
     // `rhs_arg_params.preloaded_rhs` above the ones it takes.
+    void compute_vector_range(const injector_utils::vmm_index_set_t &vmm_idxs,
+            const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+            const depthwise_injector::dynamic_params_t &ddp,
+            const quantization_injector::dynamic_params_t &qdp,
+            const injector_utils::vmm_index_set_t &vmm_aux_indices = {},
+            const preloaded_table_t &preloaded_table = {});
+    void compute_vector_range(int start_idx, int end_idx,
+            const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+            const depthwise_injector::dynamic_params_t &ddp,
+            const quantization_injector::dynamic_params_t &qdp);
     void compute_vector_range(const injector_utils::vmm_index_set_t &vmm_idxs,
             const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
             const injector_utils::vmm_index_set_t &vmm_aux_indices = {},
@@ -202,9 +227,16 @@ private:
     const memory_desc_wrapper dst_d_;
     // Direction the eltwise injectors compute (`eltwise_static_params`).
     const bool is_fwd_;
+    static constexpr cpu_isa_t vmm_isa_
+            = std::is_same<Vmm, Xbyak::Zmm>::value ? avx512_core : avx2;
+    std::vector<std::unique_ptr<jit_uni_depthwise_injector_f32<vmm_isa_, Vmm>>>
+            depthwise_injectors_;
+    std::vector<
+            std::unique_ptr<jit_uni_quantization_injector_f32<vmm_isa_, Vmm>>>
+            quantization_injectors_;
 };
 
-enum post_op_type { sum = 0, eltwise, binary, prelu };
+enum post_op_type { sum = 0, eltwise, binary, prelu, depthwise, quantization };
 
 struct post_ops_ok_args_t {
     post_ops_ok_args_t(const cpu_isa_t isa,
