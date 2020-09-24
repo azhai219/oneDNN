@@ -106,6 +106,8 @@ void primitive_task_start(primitive_kind_t kind, const char *log_kind) {
             CASE(layer_normalization),
             CASE(group_normalization),
             CASE(sdpa),
+            CASE(depthwise),
+            CASE(quantization),
     };
 #undef CASE
     int kind_idx = (int)kind;
