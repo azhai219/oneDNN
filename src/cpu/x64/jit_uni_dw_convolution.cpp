@@ -240,8 +240,11 @@ status_t jit_uni_dw_convolution_bwd_data_base_t::pd_t::init(
     VDISPATCH_CONV(set_default_alg_kind(alg_kind::convolution_direct),
             VERBOSE_BAD_ALGORITHM);
     VDISPATCH_CONV(!has_zero_dim_memory(), VERBOSE_EMPTY_TENSOR, "");
-    VDISPATCH_CONV(attr()->has_default_values(), VERBOSE_UNSUPPORTED_ATTR);
+    VDISPATCH_CONV(
+            attr()->has_default_values(primitive_attr_t::skip_mask_t::post_ops),
+            VERBOSE_UNSUPPORTED_ATTR);
 
+    jcp_.post_ops = attr()->post_ops_;
     // TODO: make `init_conf` assign initialized object to `jcp_`
     CHECK(jit_uni_dw_conv_bwd_data_kernel_t::init_conf(
             jcp_, *desc(), diff_src_md_, weights_md_, diff_dst_md_, isa));
@@ -311,6 +314,8 @@ void jit_uni_dw_convolution_bwd_data_base_t::execute_backward_data(
                 = utils::this_block_size(static_cast<size_t>(ch * jcp.ch_block),
                         static_cast<size_t>(jcp.oc), ch_work);
         par_conv.ch_blocks = load_work;
+
+        par_conv.ic_off = ch * jcp.ch_block * sizeof(float);
 
         return par_conv;
     };
