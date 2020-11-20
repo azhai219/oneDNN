@@ -55,8 +55,6 @@ struct jit_avx512_common_convolution_fwd_t : public primitive_t {
                                    primitive_attr_t::skip_mask_t::post_ops,
                                    data_type::f32),
                     VERBOSE_UNSUPPORTED_ATTR);
-            VDISPATCH_CONV(!this->attr()->has_asymmetric_quantization(),
-                    VERBOSE_UNSUPPORTED_ATTR);
 
             // TODO: make `init_conf` assign initialized object to `jcp_`
             CHECK(jit_avx512_common_conv_fwd_kernel_t::init_conf(jcp_, *desc(),
