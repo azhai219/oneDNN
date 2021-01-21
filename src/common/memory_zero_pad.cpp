@@ -378,6 +378,7 @@ static status_t zero_pad(const memory_t *memory, const exec_ctx_t &ctx) {
         case s32:
         case s8:
         case u8:
+        case bin:
         case f64: return typed_zero_pad(memory, ctx, types::data_type_size(dt));
         default: assert(!"memory is undefined"); return unimplemented;
     }
