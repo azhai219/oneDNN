@@ -42,6 +42,7 @@
 #include "cpu/rv64/reorder/jit_uni_reorder.hpp"
 #endif
 
+#include "cpu/reorder/bin_reorder.hpp"
 #include "cpu/reorder/ref_reorder.hpp"
 #include "cpu/reorder/simple_reorder.hpp"
 #include "cpu/reorder/simple_sparse_reorder.hpp"
@@ -79,6 +80,7 @@ const impl_list_item_t *get_reorder_impl_list(const reorder_desc_t *) {
             CPU_INSTANCE(rnn_brgemm_weights_reorder_s8_t)
 
             CPU_INSTANCE(simple_reorder_t)
+            CPU_INSTANCE(bin_reorder_t)
 
             CPU_INSTANCE(ref_reorder_t)
 
