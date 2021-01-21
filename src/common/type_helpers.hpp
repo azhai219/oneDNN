@@ -113,6 +113,7 @@ inline size_t data_type_size(data_type_t data_type) {
         case u2: return sizeof(prec_traits_t<u2>::type);
         case u3: return sizeof(prec_traits_t<u3>::type);
         case boolean: return sizeof(prec_traits_t<boolean>::type);
+        case bin: return sizeof(prec_traits_t<u8>::type);
         case data_type::undef:
         default: assert(!"unknown data_type");
     }
@@ -140,6 +141,7 @@ inline int data_type_bits(data_type_t data_type) {
         case u4: return 4;
         case u3: return 3;
         case u2: return 2;
+        case bin:
         case boolean: return 1;
         default: assert(!"unsupported data type"); return 0;
     }
@@ -1365,6 +1367,7 @@ format_tag_t memory_desc_matches_one_of_tag(
     }
     return format_tag::undef;
 }
+
 inline bool any_memory_desc_host_scalar(const memory_desc_t *md) {
     return md != nullptr && md->format_kind == format_kind::host_scalar;
 }
