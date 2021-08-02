@@ -114,6 +114,11 @@ public:
             bool inject_sum);
     jit_uni_postops_injector_t(jit_generator_t *host,
             const post_ops_t &post_ops,
+            const eltwise_injector::static_params_t &eltwise_static_params,
+            const quantization_injector::static_params_t
+                    &quantization_static_params);
+    jit_uni_postops_injector_t(jit_generator_t *host,
+            const post_ops_t &post_ops,
             const binary_injector::static_params_t &binary_static_params,
             const eltwise_injector::static_params_t &eltwise_static_params,
             const quantization_injector::static_params_t
@@ -139,6 +144,7 @@ public:
             const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
             const depthwise_injector::dynamic_params_t &ddp,
             const quantization_injector::dynamic_params_t &qdp,
+            bool is_broadcast = false,
             const injector_utils::vmm_index_set_t &vmm_aux_indices = {},
             const preloaded_table_t &preloaded_table = {});
     void compute_vector_range(int start_idx, int end_idx,
@@ -163,6 +169,14 @@ public:
     // @rhs_arg_params: see jit_uni_binary_injector description
     void compute_vector(int idx,
             const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params);
+    void compute_vector(int idx,
+            const depthwise_injector::dynamic_params_t &ddp,
+            const quantization_injector::dynamic_params_t &qdp,
+            bool is_broadcast = false);
+    void compute_vector(int idx,
+            const binary_injector::rhs_arg_dynamic_params_t &rhs_arg_params,
+            const depthwise_injector::dynamic_params_t &ddp,
+            const quantization_injector::dynamic_params_t &qdp);
     void compute_vector(int idx);
 
     // Loads the scalar RHS of eligible binary post-ops once, as f32 in all
