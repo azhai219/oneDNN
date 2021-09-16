@@ -189,7 +189,7 @@ void jit_avx512_core_x8s8s32x_fwd_kernel_vmm_t<Vmm>::apply_postops(dim_t ur_w,
                 zmm_d_bias.getIdx(), reg_d_weights, reg_d_bias,
                 ptr[this->param1 + GET_OFF(oc_off)], vmm_idx_off};
         quantization_injector::dynamic_params_t qdp {
-                ptr[this->param1 + GET_OFF(oc_off)], vmm_idx_off};
+                ptr[this->param1 + GET_OFF(oc_off)], vmm_idx_off, jcp.dst_dt};
 
         injector_utils::vmm_index_set_t vmm_idxs;
         // Sum post-op requires binary parameters to be set.
