@@ -17,19 +17,10 @@
 #ifndef COMMON_PRIMITIVE_HASHING_UTILS_HPP
 #define COMMON_PRIMITIVE_HASHING_UTILS_HPP
 
-#include <thread>
-#include <typeindex>
-#include <type_traits>
-
-#include "common/c_types_map.hpp"
-#include "common/engine_id.hpp"
 #include "common/primitive_hashing.hpp"
-#include "common/type_helpers.hpp"
-#include "common/verbose.hpp"
 
 namespace dnnl {
 namespace impl {
-struct primitive_desc_t;
 namespace primitive_hashing {
 
 size_t get_post_op_hash(size_t seed, const post_ops_t &post_ops);
