@@ -3780,22 +3780,9 @@ void jit_uni_binary_injector_t<Vmm>::execute_prelu_binary(
         host_->uni_vmulps(dst_vmm | aux_kmask, lhs, rhs);
         pop_opmask(host_, aux_kmask);
     } else {
-        int aux0_idx = static_cast<int>(
-                rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
-        bool changed;
-        // find an unused idx
-        do {
-            changed = false;
-            if (aux0_idx == lhs.getIdx()) {
-                aux0_idx = (aux0_idx + 1) % 16;
-                changed = true;
-            }
-            if (aux0_idx == rhs.getIdx()) {
-                aux0_idx = (aux0_idx + 1) % 16;
-                changed = true;
-            }
-        } while (changed);
-        const Vmm vmm_aux0 = Vmm(aux0_idx);
+        Vmm vmm_aux0 = Vmm(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
+
+        if (dst == vmm_aux0) { vmm_aux0 = Vmm(14); }
 
         push_vmm(host_, vmm_aux0);
         host_->uni_vmulps(rhs, rhs, lhs);
