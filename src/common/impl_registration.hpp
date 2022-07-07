@@ -26,10 +26,8 @@
 #define REG_BWD_PK(...) __VA_ARGS__
 #define REG_BWD_D_PK(...) __VA_ARGS__
 #else
-#define REG_BWD_PK(...) \
-    { nullptr }
-#define REG_BWD_D_PK(...) \
-    { nullptr }
+#define REG_BWD_PK(...) {nullptr},
+#define REG_BWD_D_PK(...) {nullptr},
 #endif
 
 // Primitives section
@@ -48,15 +46,13 @@
 #if BUILD_PRIMITIVE_ALL || BUILD_BINARY
 #define REG_BINARY_P(...) __VA_ARGS__
 #else
-#define REG_BINARY_P(...) \
-    { nullptr }
+#define REG_BINARY_P(...) {nullptr}
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_CONCAT
 #define REG_CONCAT_P(...) __VA_ARGS__
 #else
-#define REG_CONCAT_P(...) \
-    { nullptr }
+#define REG_CONCAT_P(...) {nullptr},
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_CONVOLUTION
@@ -127,8 +123,7 @@
 #if BUILD_PRIMITIVE_ALL || BUILD_MATMUL
 #define REG_MATMUL_P(...) __VA_ARGS__
 #else
-#define REG_MATMUL_P(...) \
-    { nullptr }
+#define REG_MATMUL_P(...) {nullptr},
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_POOLING
@@ -148,15 +143,13 @@
 #if BUILD_PRIMITIVE_ALL || BUILD_REDUCTION
 #define REG_REDUCTION_P(...) __VA_ARGS__
 #else
-#define REG_REDUCTION_P(...) \
-    { nullptr }
+#define REG_REDUCTION_P(...) {nullptr},
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_REORDER
 #define REG_REORDER_P(...) __VA_ARGS__
 #else
-#define REG_REORDER_P(...) \
-    { nullptr }
+#define REG_REORDER_P(...) {nullptr}
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_RESAMPLING
@@ -183,8 +176,7 @@
 #if BUILD_PRIMITIVE_ALL || BUILD_SHUFFLE
 #define REG_SHUFFLE_P(...) __VA_ARGS__
 #else
-#define REG_SHUFFLE_P(...) \
-    { nullptr }
+#define REG_SHUFFLE_P(...) {nullptr}
 #endif
 
 #if BUILD_PRIMITIVE_ALL || BUILD_SOFTMAX
@@ -197,8 +189,7 @@
 #if BUILD_PRIMITIVE_ALL || BUILD_SUM
 #define REG_SUM_P(...) __VA_ARGS__
 #else
-#define REG_SUM_P(...) \
-    { nullptr }
+#define REG_SUM_P(...) {nullptr}
 #endif
 
 // Primitive CPU ISA section is in src/cpu/platform.hpp
