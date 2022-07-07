@@ -19,6 +19,7 @@
 
 #include "dnnl_thread.hpp"
 #include "dnnl_traits.hpp"
+#include "dnnl_sel_build.hpp"
 #include "stream.hpp"
 #include "type_helpers.hpp"
 #include "utils.hpp"
@@ -26,6 +27,7 @@
 #include "memory.hpp"
 #include "primitive_exec_types.hpp"
 
+using namespace dnnl;
 using namespace dnnl::impl;
 using namespace dnnl::impl::data_type;
 using namespace dnnl::impl::status;
@@ -293,9 +295,11 @@ status_t typed_zero_pad(
 #define CASE(blk_kind) \
     do { \
         if (supported_blksize) { \
-            typed_zero_pad_blk<blk_kind>(mdw, data, element_size, blksize); \
-            ctx.unmap_memory_storage( \
-                    memory_storage, mapped_ptr, ctx.stream()); \
+            DNNL_CSCOPE(DNNL_MACRO_CAT(typed_zero_pad_blk_, blk_kind)) { \
+                typed_zero_pad_blk<blk_kind>(mdw, data, element_size, blksize); \
+                ctx.unmap_memory_storage( \
+                        memory_storage, mapped_ptr, ctx.stream()); \
+            } \
             return success; \
         } \
     } while (0)
