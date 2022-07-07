@@ -26,17 +26,19 @@ namespace cpu {
 
 namespace {
 using namespace dnnl::impl::data_type;
-#define INSTANCE(...) \
+#define INSTANCE_IMPL(...) \
     impl_list_item_t(impl_list_item_t::concat_type_deduction_helper_t< \
-            __VA_ARGS__::pd_t>()),
+            __VA_ARGS__::pd_t>())
+#define INSTANCE(...) DNNL_PRIMITIVE_IMPL(INSTANCE_IMPL, __VA_ARGS__)
 // clang-format off
-constexpr impl_list_item_t cpu_concat_impl_list[] = REG_CONCAT_P({
+const impl_list_item_t cpu_concat_impl_list[] = REG_CONCAT_P({
         INSTANCE(simple_concat_t)
         INSTANCE(ref_concat_t)
         nullptr,
 });
 // clang-format on
 #undef INSTANCE
+#undef INSTANCE_IMPL
 } // namespace
 
 const impl_list_item_t *

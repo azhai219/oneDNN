@@ -84,8 +84,8 @@ const impl_list_item_t *get_reorder_impl_list(const reorder_desc_t *) {
 
             CPU_INSTANCE(ref_reorder_t)
 
-            CPU_INSTANCE_X64(simple_sparse_reorder_t<f32, impl::format_tag_t, any, s8, impl::format_tag_t, any>)
-            CPU_INSTANCE_X64(simple_sparse_reorder_t<s8, impl::format_tag_t, any, s8, impl::format_tag_t, any>)
+            CPU_INSTANCE_X64(simple_sparse_reorder_t, f32, impl::format_tag_t, any, s8, impl::format_tag_t, any)
+            CPU_INSTANCE_X64(simple_sparse_reorder_t, s8, impl::format_tag_t, any, s8, impl::format_tag_t, any)
 
             nullptr,
     });
