@@ -3670,29 +3670,78 @@ void jit_uni_binary_injector_t<Vmm>::execute_cmp_binary(const Vmm &dst,
 template <typename Vmm>
 void jit_uni_binary_injector_t<Vmm>::execute_prelu_binary(
         const Vmm &dst, const Vmm &lhs, const Xbyak::Address &rhs) const {
-    const auto &cmp_mask = rhs_arg_static_params_.tail_opmask;
-    const Vmm vmm_aux0 = Vmm(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
+    Vmm dst_vmm = Vmm(dst.getIdx());
+    Xbyak::Opmask maybe_tail_kmask = Xbyak::Opmask(dst.getOpmaskIdx());
 
-    push_opmask(host_, cmp_mask);
+    auto aux0_idx = rhs_arg_static_params_.rhs_prelu_helper_vmm_idx;
+    if (static_cast<int>(aux0_idx) == lhs.getIdx()) {
+        aux0_idx = (aux0_idx + 1) % 16;
+    }
+    const Vmm vmm_aux0 = Vmm(aux0_idx);
+    Xbyak::Opmask aux_kmask = get_aux_kmask();
+
+    push_opmask(host_, aux_kmask);
+    push_vmm(host_, vmm_aux0);
+
     host_->uni_vpxor(vmm_aux0, vmm_aux0, vmm_aux0);
-    host_->vcmpps(cmp_mask, lhs, vmm_aux0, jit_generator_t::_cmp_lt_os);
-    host_->uni_vmulps(dst | cmp_mask, lhs, rhs);
-    pop_opmask(host_, cmp_mask);
+    host_->vcmpps(aux_kmask | maybe_tail_kmask, lhs, vmm_aux0,
+            jit_generator_t::_cmp_lt_os);
+    pop_vmm(host_, vmm_aux0);
+    host_->uni_vmulps(dst_vmm | aux_kmask, lhs, rhs);
+    pop_opmask(host_, aux_kmask);
 }
 
 template <typename Vmm>
 void jit_uni_binary_injector_t<Vmm>::execute_prelu_binary(
         const Vmm &dst, const Vmm &lhs, const Vmm &rhs) const {
-    const Vmm vmm_aux0 = Vmm(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
     if (has_avx512_core_) {
-        const auto &cmp_mask = rhs_arg_static_params_.tail_opmask;
+        Vmm dst_vmm = Vmm(dst.getIdx());
+        Xbyak::Opmask maybe_tail_kmask = Xbyak::Opmask(dst.getOpmaskIdx());
 
-        push_opmask(host_, cmp_mask);
+        int aux0_idx
+                = static_cast<int>(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
+        bool changed;
+        do {
+            changed = false;
+            if (aux0_idx == lhs.getIdx()) {
+                aux0_idx = (aux0_idx + 1) % 16;
+                changed = true;
+            }
+            if (aux0_idx == rhs.getIdx()) {
+                aux0_idx = (aux0_idx + 1) % 16;
+                changed = true;
+            }
+        } while (changed);
+        const Vmm vmm_aux0 = Vmm(aux0_idx);
+        Xbyak::Opmask aux_kmask = get_aux_kmask();
+
+        push_opmask(host_, aux_kmask);
+        push_vmm(host_, vmm_aux0);
+
         host_->uni_vpxor(vmm_aux0, vmm_aux0, vmm_aux0);
-        host_->vcmpps(cmp_mask, lhs, vmm_aux0, jit_generator_t::_cmp_lt_os);
-        host_->uni_vmulps(dst | cmp_mask, lhs, rhs);
-        pop_opmask(host_, cmp_mask);
+        host_->vcmpps(aux_kmask | maybe_tail_kmask, lhs, vmm_aux0,
+                jit_generator_t::_cmp_lt_os);
+        pop_vmm(host_, vmm_aux0);
+        host_->uni_vmulps(dst_vmm | aux_kmask, lhs, rhs);
+        pop_opmask(host_, aux_kmask);
     } else {
+        int aux0_idx
+                = static_cast<int>(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
+        bool changed;
+        // find an unused idx
+        do {
+            changed = false;
+            if (aux0_idx == lhs.getIdx()) {
+                aux0_idx = (aux0_idx + 1) % 16;
+                changed = true;
+            }
+            if (aux0_idx == rhs.getIdx()) {
+                aux0_idx = (aux0_idx + 1) % 16;
+                changed = true;
+            }
+        } while (changed);
+        const Vmm vmm_aux0 = Vmm(aux0_idx);
+
         push_vmm(host_, vmm_aux0);
         host_->uni_vmulps(rhs, rhs, lhs);
         host_->vpxor(vmm_aux0, vmm_aux0, vmm_aux0);
