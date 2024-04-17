@@ -3780,16 +3780,8 @@ void jit_uni_binary_injector_t<Vmm>::execute_prelu_binary(
         host_->uni_vmulps(dst_vmm | aux_kmask, lhs, rhs);
         pop_opmask(host_, aux_kmask);
     } else {
-        Vmm vmm_aux0 = Vmm(rhs_arg_static_params_.rhs_prelu_helper_vmm_idx);
-
-        if (dst == vmm_aux0) { vmm_aux0 = Vmm(14); }
-
-        push_vmm(host_, vmm_aux0);
         host_->uni_vmulps(rhs, rhs, lhs);
-        host_->vpxor(vmm_aux0, vmm_aux0, vmm_aux0);
-        host_->vcmpltps(vmm_aux0, lhs, vmm_aux0);
-        host_->uni_vblendvps(dst, lhs, rhs, vmm_aux0);
-        pop_vmm(host_, vmm_aux0);
+        host_->uni_vblendvps(dst, lhs, rhs, lhs);
     }
 }
 
