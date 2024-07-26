@@ -58,6 +58,9 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_2d(
     const int32_t *dst_zero_points = CTX_IN_MEM(
             const int32_t *, DNNL_ARG_ATTR_ZERO_POINTS | DNNL_ARG_DST);
 
+    DEFINE_INPUT_ZERO_POINTS_BUFFER(input_zp, (*jcp_ptr));
+    DEFINE_OUTPUT_COMPENSATION_BUFFER(output_compensation, (*jcp_ptr));
+
     const memory_desc_wrapper src_d(pd()->src_md());
     const memory_desc_wrapper dst_d(pd()->dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -83,10 +86,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_2d(
     auto w = const_cast<char *>(weights);
     const int32_t *compensation = (jcp_ptr->signed_input)
             ? reinterpret_cast<int32_t *>(&w[offset])
-            : (jcp_ptr->with_input_zp)
-                    ? pd()->attr()->output_compensations_.shifts_
-                    : nullptr;
-    const uint8_t *input_zp = pd()->attr()->input_zero_points_.shifts_;
+            : (jcp_ptr->with_input_zp) ? output_compensation
+                                       : nullptr;
     const int32_t *zp_compensation = jcp_ptr->src_zero_point
             ? reinterpret_cast<int32_t *>(&w[offset])
                     + (jcp_ptr->signed_input ? jcp_ptr->ngroups * jcp_ptr->oc
@@ -253,6 +254,9 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_1d(
     const int32_t *dst_zero_points = CTX_IN_MEM(
             const int32_t *, DNNL_ARG_ATTR_ZERO_POINTS | DNNL_ARG_DST);
 
+    DEFINE_INPUT_ZERO_POINTS_BUFFER(input_zp, (*jcp_ptr));
+    DEFINE_OUTPUT_COMPENSATION_BUFFER(output_compensation, (*jcp_ptr));
+
     const memory_desc_wrapper src_d(pd()->src_md());
     const memory_desc_wrapper dst_d(pd()->dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -280,10 +284,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_1d(
     auto w = const_cast<char *>(weights);
     const int32_t *compensation = (jcp_ptr->signed_input)
             ? reinterpret_cast<int32_t *>(&w[extra_data_offset])
-            : (jcp_ptr->with_input_zp)
-            ? pd()->attr()->output_compensations_.shifts_
-            : nullptr;
-    const uint8_t *input_zp = pd()->attr()->input_zero_points_.shifts_;
+            : (jcp_ptr->with_input_zp) ? output_compensation
+                                       : nullptr;
     const int32_t *zp_compensation = jcp_ptr->src_zero_point
             ? reinterpret_cast<int32_t *>(&w[extra_data_offset])
                     + (jcp_ptr->signed_input ? ch_offset : 0)
@@ -414,6 +416,9 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_2d_dw(
     const int32_t *dst_zero_points = CTX_IN_MEM(
             const int32_t *, DNNL_ARG_ATTR_ZERO_POINTS | DNNL_ARG_DST);
 
+    DEFINE_INPUT_ZERO_POINTS_BUFFER(input_zp, (*jcp_ptr));
+    DEFINE_OUTPUT_COMPENSATION_BUFFER(output_compensation, (*jcp_ptr));
+
     const memory_desc_wrapper src_d(pd()->src_md());
     const memory_desc_wrapper dst_d(pd()->dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -441,10 +446,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_2d_dw(
     auto w = const_cast<char *>(weights);
     const int32_t *compensation = (jcp_ptr->signed_input)
             ? reinterpret_cast<int32_t *>(&w[offset])
-            : (jcp_ptr->with_input_zp)
-                    ? pd()->attr()->output_compensations_.shifts_
-                    : nullptr;
-    const uint8_t *input_zp = pd()->attr()->input_zero_points_.shifts_;
+            : (jcp_ptr->with_input_zp) ? output_compensation
+                                       : nullptr;
     const int32_t *zp_compensation = jcp_ptr->src_zero_point
             ? reinterpret_cast<int32_t *>(&w[offset])
                     + (jcp_ptr->signed_input
@@ -553,6 +556,9 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_3d(
     const int32_t *dst_zero_points = CTX_IN_MEM(
             const int32_t *, DNNL_ARG_ATTR_ZERO_POINTS | DNNL_ARG_DST);
 
+    DEFINE_INPUT_ZERO_POINTS_BUFFER(input_zp, (*jcp_ptr));
+    DEFINE_OUTPUT_COMPENSATION_BUFFER(output_compensation, (*jcp_ptr));
+
     const memory_desc_wrapper src_d(pd()->src_md());
     const memory_desc_wrapper dst_d(pd()->dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -578,10 +584,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_3d(
     auto w = const_cast<char *>(weights);
     const int32_t *compensation = (jcp_ptr->signed_input)
             ? reinterpret_cast<int32_t *>(&w[offset])
-            : (jcp_ptr->with_input_zp)
-                    ? pd()->attr()->output_compensations_.shifts_
-                    : nullptr;
-    const uint8_t *input_zp = pd()->attr()->input_zero_points_.shifts_;
+            : (jcp_ptr->with_input_zp) ? output_compensation
+                                       : nullptr;
     const int32_t *zp_compensation = jcp_ptr->src_zero_point
             ? reinterpret_cast<int32_t *>(&w[offset])
                     + (jcp_ptr->signed_input ? jcp_ptr->ngroups * jcp_ptr->oc
@@ -770,6 +774,9 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_3d_dw(
     const int32_t *dst_zero_points = CTX_IN_MEM(
             const int32_t *, DNNL_ARG_ATTR_ZERO_POINTS | DNNL_ARG_DST);
 
+    DEFINE_INPUT_ZERO_POINTS_BUFFER(input_zp, (*jcp_ptr));
+    DEFINE_OUTPUT_COMPENSATION_BUFFER(output_compensation, (*jcp_ptr));
+
     const memory_desc_wrapper src_d(pd()->src_md());
     const memory_desc_wrapper dst_d(pd()->dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -797,10 +804,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_3d_dw(
     auto w = const_cast<char *>(weights);
     const int32_t *compensation = (jcp_ptr->signed_input)
             ? reinterpret_cast<int32_t *>(&w[offset])
-            : (jcp_ptr->with_input_zp)
-                    ? pd()->attr()->output_compensations_.shifts_
-                    : nullptr;
-    const uint8_t *input_zp = pd()->attr()->input_zero_points_.shifts_;
+            : (jcp_ptr->with_input_zp) ? output_compensation
+                                       : nullptr;
     const int32_t *zp_compensation = jcp_ptr->src_zero_point
             ? reinterpret_cast<int32_t *>(&w[offset])
                     + (jcp_ptr->signed_input
@@ -905,6 +910,8 @@ status_t jit_uni_x8s8s32x_convolution_fwd_t<isa>::execute_forward_3d_dw(
         p.t_overflow = i_t_overflow;
         p.b_overflow = i_b_overflow;
         p.owb = owb;
+        p.post_ops_binary_rhs_arg_vec
+                = post_ops_binary_rhs_arg_vec.data();
 
         p.post_ops_binary_rhs_arg_vec = post_ops_binary_rhs_arg_vec.data();
         p.dst_orig = dst;

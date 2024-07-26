@@ -473,19 +473,24 @@ void jit_avx512_core_bf16_1x1_convolution_bwd_data_t::execute_backward_data(
     auto diff_dst = CTX_IN_MEM(const diff_dst_data_t *, DNNL_ARG_DIFF_DST);
     auto weights = CTX_IN_MEM(const wei_data_t *, DNNL_ARG_WEIGHTS);
     auto diff_src = CTX_OUT_MEM(char *, DNNL_ARG_DIFF_SRC);
+
+    const auto post_ops_binary_rhs_arg_vec
+            = binary_injector::prepare_binary_args(pd()->jcp_.post_ops, ctx);
+
     const auto &scratchpad = ctx.get_scratchpad_grantor();
     const auto &jcp = kernel_->jcp;
     parallel(jcp.nthr, [= COMPAT_THIS_CAPTURE](const int ithr, const int nthr) {
         assert(nthr == jcp.nthr);
-        execute_backward_data_thr(
-                ithr, nthr, diff_dst, weights, diff_src, scratchpad);
+        execute_backward_data_thr(ithr, nthr, diff_dst, weights, diff_src,
+                scratchpad, post_ops_binary_rhs_arg_vec.data());
     });
 }
 
 void jit_avx512_core_bf16_1x1_convolution_bwd_data_t::execute_backward_data_thr(
         const int ithr, const int nthr, const diff_dst_data_t *diff_dst,
         const wei_data_t *weights, char *diff_src,
-        const memory_tracking::grantor_t &scratchpad) const {
+        const memory_tracking::grantor_t &scratchpad,
+        const void *post_ops_binary_rhs_arg_vec) const {
 
     const memory_desc_wrapper diff_dst_d(pd()->diff_dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
@@ -603,6 +608,7 @@ void jit_avx512_core_bf16_1x1_convolution_bwd_data_t::execute_backward_data_thr(
                 + data_blk_off(diff_src_d, 0, 0, id, ih, iw);
 
         p.oc_off = ic_off_idx * (is_dsrc_layout_nxc ? 1 : jcp.ic_block) * sizeof(float);
+        p.post_ops_binary_rhs_arg_vec = post_ops_binary_rhs_arg_vec;
 
         (*kernel_)(&p);
         if (pd()->rtus_.reduce_src_) (*rtus_driver_)(&rp);
