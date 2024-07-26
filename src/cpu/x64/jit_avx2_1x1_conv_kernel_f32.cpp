@@ -169,9 +169,9 @@ void jit_avx2_1x1_conv_kernel_f32_t::apply_postops(
         });
         depthwise_injector::dynamic_params_t ddp {ymm_d_weights.getIdx(),
                 ymm_d_bias.getIdx(), reg_d_weights, reg_d_bias, reg_oc_off,
-                vmm_idx_off};
+                vmm_idx_off, this->rsp};
         quantization_injector::dynamic_params_t qdp {
-                reg_oc_off, vmm_idx_off, jcp.dst_dt};
+                reg_oc_off, vmm_idx_off, jcp.dst_dt, this->rsp};
 
         injector_utils::vmm_index_set_t vmm_idxs;
         if (jcp.with_binary) {
@@ -588,6 +588,11 @@ void jit_avx2_1x1_conv_kernel_f32_t::generate() {
 
     sub(rsp, stack_space_needed);
 
+    if (postops_injector_)
+        postops_injector_->push_post_ops_data_on_stack(this->param1,
+                GET_OFF(post_ops_binary_rhs_arg_vec), reg_bcast_data,
+                reg_load_data);
+
     if (jcp.with_binary) {
         mov(ptr[rsp + reg_abi_param1_backup], abi_param1);
         if (jcp.with_dw_conv) {
@@ -700,6 +705,8 @@ void jit_avx2_1x1_conv_kernel_f32_t::generate() {
     L(load_loop_blk_end);
 
     add(rsp, stack_space_needed);
+
+    if (postops_injector_) postops_injector_->reset_stack_pointer();
 
     postamble();
 

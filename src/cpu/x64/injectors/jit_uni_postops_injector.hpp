@@ -224,6 +224,11 @@ public:
     // Thin wrapper for eltwise injector specific function
     void prepare_table(bool gen_table);
 
+    void push_post_ops_data_on_stack(const Xbyak::Reg64 &post_ops_data_reg,
+            std::size_t post_ops_data_offset, const Xbyak::Reg64 &aux_reg0,
+            const Xbyak::Reg64 &aux_reg1);
+    void reset_stack_pointer();
+
 private:
     post_ops_t post_ops_;
     jit_generator_t *host_;
@@ -248,6 +253,7 @@ private:
     std::vector<
             std::unique_ptr<jit_uni_quantization_injector_f32<vmm_isa_, Vmm>>>
             quantization_injectors_;
+    std::size_t post_ops_pointers_count = 0;
 };
 
 enum post_op_type { sum = 0, eltwise, binary, prelu, depthwise, quantization };

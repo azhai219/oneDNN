@@ -279,6 +279,7 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
 
     std::size_t quantization_inj_idx = 0;
     std::size_t depthwise_inj_idx = 0;
+    std::size_t post_ops_data_offset = 0;
 
     binary_injector_utils::for_each_post_op_with_rhs_arg_idx(post_ops_,
             [&](int i, const post_ops_t::entry_t &post_op, int rhs_arg_idx) {
@@ -303,14 +304,16 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
             idx_to_sum_injector_.at(i).compute_vector_range(
                     vmm_idxs, rhs_arg_params, helper_vmm_idx);
         } else if (post_op.is_depthwise()) {
+            const Xbyak::RegExp depthwise_arg_base = ddp.reg_post_ops_data
+                    + ddp.base_post_ops_data_offset + post_ops_data_offset;
             if (ddp.useAddr)
                 depthwise_injectors_[depthwise_inj_idx]->init_ptrs(
-                        ddp.reg_d_weights, ddp.reg_d_bias,
+                        depthwise_arg_base, ddp.reg_d_weights, ddp.reg_d_bias,
                         ddp.reg_init_off_addr, false);
             else
                 depthwise_injectors_[depthwise_inj_idx]->init_ptrs(
-                        ddp.reg_d_weights, ddp.reg_d_bias, ddp.reg_init_off,
-                        false);
+                        depthwise_arg_base, ddp.reg_d_weights, ddp.reg_d_bias,
+                        ddp.reg_init_off, false);
 
             bool need_to_preserve = false;
 
@@ -323,6 +326,8 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
                         need_to_preserve);
             }
 
+            post_ops_data_offset
+                    += depthwise_injectors_[depthwise_inj_idx]->memoryStep();
             depthwise_inj_idx++;
         } else if (post_op.is_quantization()) {
             std::vector<std::pair<int, std::set<size_t>>> vecOfVmmIdxsSets;
@@ -354,12 +359,14 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
             bool do_rounding = do_dequantization || qdp.dst_dt == dnnl_f32
                     || i != post_ops_.len() - 1;
 
+            const Xbyak::RegExp quant_arg_base = qdp.reg_post_ops_data
+                    + qdp.base_post_ops_data_offset + post_ops_data_offset;
             if (qdp.useAddr)
                 quantization_injectors_[quantization_inj_idx]->init_crop_ptrs(
-                        qdp.reg_oc_off_addr);
+                        quant_arg_base, qdp.reg_oc_off_addr);
             else
                 quantization_injectors_[quantization_inj_idx]->init_crop_ptrs(
-                        qdp.reg_oc_off);
+                        quant_arg_base, qdp.reg_oc_off);
 
             for (auto &IdxSetPair : vecOfVmmIdxsSets) {
                 quantization_injectors_[quantization_inj_idx]->compute_crop(
@@ -369,10 +376,12 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
 
             if (qdp.useAddr)
                 quantization_injectors_[quantization_inj_idx]
-                        ->init_input_scale_shift_ptrs(qdp.reg_oc_off_addr);
+                        ->init_input_scale_shift_ptrs(
+                                quant_arg_base, qdp.reg_oc_off_addr);
             else
                 quantization_injectors_[quantization_inj_idx]
-                        ->init_input_scale_shift_ptrs(qdp.reg_oc_off);
+                        ->init_input_scale_shift_ptrs(
+                                quant_arg_base, qdp.reg_oc_off);
 
             for (auto &IdxSetPair : vecOfVmmIdxsSets) {
                 quantization_injectors_[quantization_inj_idx]
@@ -383,10 +392,12 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
 
             if (qdp.useAddr)
                 quantization_injectors_[quantization_inj_idx]
-                        ->init_output_scale_shift_ptrs(qdp.reg_oc_off_addr);
+                        ->init_output_scale_shift_ptrs(
+                                quant_arg_base, qdp.reg_oc_off_addr);
             else
                 quantization_injectors_[quantization_inj_idx]
-                        ->init_output_scale_shift_ptrs(qdp.reg_oc_off);
+                        ->init_output_scale_shift_ptrs(
+                                quant_arg_base, qdp.reg_oc_off);
 
             for (auto &IdxSetPair : vecOfVmmIdxsSets) {
                 quantization_injectors_[quantization_inj_idx]
@@ -394,6 +405,9 @@ void jit_uni_postops_injector_t<Vmm>::compute_vector_range(
                                 IdxSetPair.first, false, is_broadcast);
             }
 
+            post_ops_data_offset
+                    += quantization_injectors_[quantization_inj_idx]
+                               ->memoryStep();
             quantization_inj_idx++;
         }
         // A sum entry falls through when `inject_sum_` is unset. The kernel
@@ -577,6 +591,36 @@ bool jit_uni_postops_injector_t<Vmm>::compute_vector_range_per_oc(
         compute_vector_range(acc_idxs, rhs_arg_params);
     }
     return true;
+}
+
+template <typename Vmm>
+void jit_uni_postops_injector_t<Vmm>::push_post_ops_data_on_stack(
+        const Xbyak::Reg64 &post_ops_data_reg, std::size_t post_ops_data_offset,
+        const Xbyak::Reg64 &aux_reg0, const Xbyak::Reg64 &aux_reg1) {
+    for (int i = 0; i < post_ops_.len(); i++) {
+        if (post_ops_.entry_[i].is_depthwise()
+                || post_ops_.entry_[i].is_quantization()) {
+            post_ops_pointers_count++;
+        }
+    }
+
+    if (post_ops_pointers_count != 0) {
+        host_->sub(host_->rsp, post_ops_pointers_count * sizeof(float *));
+
+        host_->mov(
+                aux_reg0, host_->ptr[post_ops_data_reg + post_ops_data_offset]);
+        for (size_t i = 0; i < post_ops_pointers_count; i++) {
+            host_->mov(aux_reg1, host_->ptr[aux_reg0 + i * sizeof(float *)]);
+            host_->mov(host_->ptr[host_->rsp + i * sizeof(float *)], aux_reg1);
+        }
+    }
+}
+
+template <typename Vmm>
+void jit_uni_postops_injector_t<Vmm>::reset_stack_pointer() {
+    if (post_ops_pointers_count != 0) {
+        host_->add(host_->rsp, post_ops_pointers_count * sizeof(float *));
+    }
 }
 
 post_ops_ok_args_t::post_ops_ok_args_t(const cpu_isa_t isa,
