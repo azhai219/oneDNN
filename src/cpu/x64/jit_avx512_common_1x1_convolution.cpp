@@ -460,11 +460,14 @@ void jit_avx512_common_1x1_convolution_bwd_data_t::execute_backward_data(
     auto weights = CTX_IN_MEM(const float *, DNNL_ARG_WEIGHTS);
     auto diff_src = CTX_OUT_MEM(float *, DNNL_ARG_DIFF_SRC);
 
+    const auto &jcp = pd()->jcp_;
+    const auto post_ops_binary_rhs_arg_vec
+            = binary_injector::prepare_binary_args(jcp.post_ops, ctx);
+
     const memory_desc_wrapper diff_dst_d(pd()->diff_dst_md());
     const memory_desc_wrapper weights_d(pd()->weights_md(0));
     const memory_desc_wrapper diff_src_d(pd()->diff_src_md());
 
-    const auto &jcp = kernel_->jcp;
     auto rtus_space = pd()->rtus_.reduce_src_
             ? ctx.get_scratchpad_grantor().template get<float>(
                       key_conv_rtus_space)
@@ -599,6 +602,8 @@ void jit_avx512_common_1x1_convolution_bwd_data_t::execute_backward_data(
                         p.oc_off = ic_off_idx
                                 * (is_dsrc_layout_nxc ? 1 : jcp.ic_block)
                                 * sizeof(float);
+                        p.post_ops_binary_rhs_arg_vec
+                                = post_ops_binary_rhs_arg_vec.data();
 
                         (*kernel_)(&p);
                     }
